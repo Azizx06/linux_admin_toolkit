@@ -1,3 +1,29 @@
+# Generated output
 *.log
 .cache/
 reports/
+tmp/
+*.tmp
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+inventory/*.local.ini
+inventory/*.private.ini
+
+# SSH private keys
+*.pem
+*.key
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+
+# Editor and operating-system files
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
