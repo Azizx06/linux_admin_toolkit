@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+SOURCE="$(readlink -f -- "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+LAT_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+export LAT_ROOT
+
+# shellcheck source=../lib/core.sh
+source "${LAT_ROOT}/lib/core.sh"
+# shellcheck source=../lib/inventory.sh
+source "${LAT_ROOT}/lib/inventory.sh"
+# shellcheck source=../lib/executor.sh
+source "${LAT_ROOT}/lib/executor.sh"
+# shellcheck source=../lib/output.sh
+source "${LAT_ROOT}/lib/output.sh"
+
+usage() {
+    cat <<'EOF'
+Linux Admin Toolkit (lat)
+
+Usage:
+  lat <command> [options]
+
+Commands:
+  health      Check reachability, load, memory, disks, and systemd
+  patch       Preview or apply Ubuntu/Debian package updates
+  services    Inspect failed services or restart a named service
+  security    Audit SSH, firewall, sudo access, and writable paths
+  users       Audit local users, account state, and sudo membership
+  backup      Check backup paths, freshness, and related timers
+  report      Run the routine read-only checks together
+
+Global options:
+  --hosts TARGET       Host, group, comma-separated targets, or "all"
+  --inventory FILE     Inventory file (default: inventory/hosts.ini)
+  --json               Emit JSON instead of a console table
+  --format FORMAT      Output format: console or json
+  --dry-run            Preview changes (default)
+  --confirm            Permit mutating actions
+  --force              Alias for --confirm for non-interactive jobs
+  --timeout SECONDS    SSH connection timeout (default: 10)
+  -h, --help           Show help
+  -V, --version        Show version
+
+Examples:
+  lat health --hosts local
+  lat patch --hosts web
+  lat patch --hosts web --confirm
+  lat services --hosts db --restart postgresql --confirm
+  lat report --hosts all --json
+EOF
+}
+
+if ((BASH_VERSINFO[0] < 4)); then
+    printf 'lat requires Bash 4 or newer.\n' >&2
+    exit 1
+fi
+
+if (($# == 0)); then
+    usage
+    exit 0
+fi
+
+COMMAND="$1"
+shift
+
+case "$COMMAND" in
+    -h|--help|help)
+        usage
+        exit 0
+        ;;
+    -V|--version)
+        printf 'lat %s\n' "$LAT_VERSION"
+        exit 0
+        ;;
+esac
+
+HOST_SELECTOR="local"
+INVENTORY_FILE="${LAT_ROOT}/inventory/hosts.ini"
+OUTPUT_FORMAT="console"
+DRY_RUN=1
+FORCE=0
+SSH_TIMEOUT=10
+MODULE_ARGS=()
+
+while (($# > 0)); do
+    case "$1" in
+        --hosts)
+            require_value "$1" "${2-}"
+            HOST_SELECTOR="$2"
+            shift 2
+            ;;
+        --inventory)
+            require_value "$1" "${2-}"
+            INVENTORY_FILE="$2"
+            shift 2
+            ;;
+        --json)
+            OUTPUT_FORMAT="json"
+            shift
+            ;;
+        --format)
+            require_value "$1" "${2-}"
+            OUTPUT_FORMAT="$2"
+            shift 2
+            ;;
+        --dry-run)
+            DRY_RUN=1
+            shift
+            ;;
+        --confirm)
+            DRY_RUN=0
+            shift
+            ;;
+        --force)
+            DRY_RUN=0
+            FORCE=1
+            shift
+            ;;
+        --timeout)
+            require_value "$1" "${2-}"
+            SSH_TIMEOUT="$2"
+            shift 2
+            ;;
+        -h|--help)
+            MODULE_ARGS+=("--help")
+            shift
+            ;;
+        *)
+            MODULE_ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+case "$OUTPUT_FORMAT" in
+    console|json) ;;
+    *) die "Unsupported output format: ${OUTPUT_FORMAT}" ;;
+esac
+
+is_positive_integer "$SSH_TIMEOUT" || die "--timeout must be a positive integer"
+
+load_inventory "$INVENTORY_FILE"
+resolve_targets "$HOST_SELECTOR"
+init_results
+
+case "$COMMAND" in
+    health)
+        # shellcheck source=../modules/health.sh
+        source "${LAT_ROOT}/modules/health.sh"
+        module_health "${MODULE_ARGS[@]}"
+        ;;
+    patch)
+        # shellcheck source=../modules/patch.sh
+        source "${LAT_ROOT}/modules/patch.sh"
+        module_patch "${MODULE_ARGS[@]}"
+        ;;
+    services)
+        # shellcheck source=../modules/services.sh
+        source "${LAT_ROOT}/modules/services.sh"
+        module_services "${MODULE_ARGS[@]}"
+        ;;
+    security)
+        # shellcheck source=../modules/security.sh
+        source "${LAT_ROOT}/modules/security.sh"
+        module_security "${MODULE_ARGS[@]}"
+        ;;
+    users)
+        # shellcheck source=../modules/users.sh
+        source "${LAT_ROOT}/modules/users.sh"
+        module_users "${MODULE_ARGS[@]}"
+        ;;
+    backup)
+        # shellcheck source=../modules/backup.sh
+        source "${LAT_ROOT}/modules/backup.sh"
+        module_backup "${MODULE_ARGS[@]}"
+        ;;
+    report)
+        # shellcheck source=../modules/report.sh
+        source "${LAT_ROOT}/modules/report.sh"
+        module_report "${MODULE_ARGS[@]}"
+        ;;
+    *)
+        die "Unknown command: ${COMMAND}. Run 'lat --help' for usage."
+        ;;
+esac
+
+render_results
+exit "$(results_exit_code)"
