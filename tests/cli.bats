@@ -32,3 +32,11 @@ load test_helper
     [ "$status" -eq 2 ]
     [[ "$output" == *"Would restart service; no changes made"* ]]
 }
+
+@test "patch reports progress while it runs" {
+    run bash "$LAT" patch --hosts local
+
+    [[ "$output" == *"[localhost] Checking connectivity..."* ]]
+    [[ "$output" == *"[localhost] Connected."* ]]
+    [[ "$output" == *"[localhost] Checking apt availability..."* ]]
+}

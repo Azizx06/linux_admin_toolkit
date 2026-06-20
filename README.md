@@ -59,6 +59,15 @@ lat report --hosts local --json
 lat patch --hosts local --confirm
 ```
 
+Patch commands print concise progress messages while they run. Add `--verbose`
+to stream live apt output; progress and verbose output use stderr, so JSON on
+stdout remains valid:
+
+```bash
+lat patch --hosts local --confirm --verbose
+lat patch --hosts local --json > patch-result.json
+```
+
 Service restarts use the same protection:
 
 ```bash
@@ -119,7 +128,7 @@ bugs. For example, available updates produce exit code `2`.
 
 ```text
 lat health [--disk-warning 85]
-lat patch [--confirm]
+lat patch [--confirm] [--verbose]
 lat services [--failed | --name SERVICE | --restart SERVICE]
 lat security
 lat users [--audit]

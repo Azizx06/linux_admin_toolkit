@@ -7,6 +7,12 @@ die() {
     exit 1
 }
 
+progress() {
+    local host="$1"
+    shift
+    printf '[%s] %s\n' "$host" "$*" >&2
+}
+
 require_value() {
     [[ -n "${2-}" ]] || die "$1 requires a value"
 }

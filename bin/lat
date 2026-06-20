@@ -40,6 +40,7 @@ Global options:
   --dry-run            Preview changes (default)
   --confirm            Permit mutating actions
   --force              Alias for --confirm for non-interactive jobs
+  --verbose            Stream long-running command output to stderr
   --timeout SECONDS    SSH connection timeout (default: 10)
   -h, --help           Show help
   -V, --version        Show version
@@ -82,6 +83,7 @@ INVENTORY_FILE="${LAT_ROOT}/inventory/hosts.ini"
 OUTPUT_FORMAT="console"
 DRY_RUN=1
 FORCE=0
+VERBOSE=0
 SSH_TIMEOUT=10
 MODULE_ARGS=()
 
@@ -117,6 +119,10 @@ while (($# > 0)); do
         --force)
             DRY_RUN=0
             FORCE=1
+            shift
+            ;;
+        --verbose)
+            VERBOSE=1
             shift
             ;;
         --timeout)
